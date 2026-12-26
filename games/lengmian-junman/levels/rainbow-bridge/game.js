@@ -545,49 +545,38 @@ function tickWorld(dt){
   labels=labels.filter(p=>p.life>0)
 }
 
+const ink='#18132b',cream='#fff9e8',gold='#ffe047',mint='#63ffcb'
 function paint(fill,stroke,w=3){
   if(fill){ctx.fillStyle=fill;ctx.fill()}
   if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=w;ctx.stroke()}
 }
 function oval(x,y,a,b,f,s,w){ctx.beginPath();ctx.ellipse(x,y,a,b,0,0,PI*2);paint(f,s,w)}
-function rect(x,y,w,h,f){ctx.fillStyle=f;ctx.fillRect(x,y,w,h)}
+function rect(x,y,w,h,f,r=0,border='',width=2){
+  ctx.beginPath();ctx.roundRect(x,y,w,h,r);paint(f,border,width)
+}
 function text(v,x,y,size,f='#fff9e8',align='center'){
   ctx.font='700 '+size+'px "WenQuanYi Micro Hei","PingFang SC","Microsoft YaHei",sans-serif'
   ctx.textAlign=align;ctx.textBaseline='middle'
   ctx.lineWidth=3;ctx.strokeStyle='#18132b';ctx.strokeText(v,x,y)
   ctx.fillStyle=f;ctx.fillText(v,x,y)
 }
-function move(x,y,r=0,s=1,v=s){ctx.save();ctx.translate(x,y);ctx.rotate(r);ctx.scale(s,v)}
-function end(){ctx.restore()}
+function label(v,x,y,size,f=cream,align='center',outline=0){
+  ctx.font='900 '+size+'px "WenQuanYi Micro Hei","PingFang SC","Microsoft YaHei",sans-serif'
+  ctx.textAlign=align;ctx.textBaseline='middle'
+  if(outline){ctx.strokeStyle=ink;ctx.lineWidth=outline;ctx.strokeText(v,x,y)}
+  ctx.fillStyle=f;ctx.fillText(v,x,y)
+}
+function arc(x,y,r,ratio,color,width=4){
+  ctx.beginPath();ctx.arc(x,y,r,-PI/2,PI*2*clamp(ratio,0,1)-PI/2);paint('',color,width)
+}
+function shadow(x,z,w){oval(x,FLOOR-z-2,w,8,'#00000066')}
 function poly(pts,f,s,w,closed=true){
   ctx.beginPath();ctx.moveTo(pts[0],pts[1])
   for(let i=2;i<pts.length;i+=2)ctx.lineTo(pts[i],pts[i+1])
   if(closed)ctx.closePath()
   paint(f,s,w)
 }
-function line(pts,s,w){poly(pts,null,s,w,false)}
-function ribbon(x,y,w,h,bg,edge='#18132b'){
-  poly([x+10,y,x+w,y,x+w-10,y+h,x,y+h],bg,edge,4)
-}
-function star(x,y,r,n,f,s,w=2){
-  const v=[]
-  for(let i=0;i<n*2;i++){
-    const a=i*PI/n,l=i%2?r*.37:r
-    v.push(x+sin(a)*l,y-cos(a)*l)
-  }
-  poly(v,f,s,w)
-}
-function chevron(x,y,color,scale=1){
-  move(x,y,0,scale)
-  poly([-11,-17,0,-17,14,0,0,17,-11,17,2,0],color,'#18132b',3);end()
-}
 function hit(x,y,w,h,key){buttons.push({x,y,w,h,key})}
-function uiText(v,x,y,size,f='#fff9e8',w=0,limit=900,align='center'){
-  ctx.font='1000 '+size+'px "WenQuanYi Micro Hei","PingFang SC","Microsoft YaHei",sans-serif'
-  ctx.textAlign=align;ctx.textBaseline='middle'
-  if(w){ctx.lineWidth=w;ctx.strokeStyle='#18132b';ctx.strokeText(v,x,y,limit)}
-  ctx.fillStyle=f;ctx.fillText(v,x,y,limit)
-}
 function bubble(who,x,y){
   if(!who||!who.line||who.lineT<=0)return
   ctx.save()
@@ -717,13 +706,16 @@ function drawBubbles(){
 function drawBridge(){
   const i=(boss?.bar||1)-1
   if(art.bg&&art.bg.width)ctx.drawImage(art.bg,0,0,W,H)
-  else rect(0,0,W,H,'#efcb94')
-  ctx.fillStyle=FORM_COLOR[i]+'33'
-  ctx.fillRect(70,FLOOR-10,1140,28)
+  else rect(0,0,W,H,'#1a2744')
+  ctx.strokeStyle=FORM_COLOR[i]
+  ctx.lineWidth=5
+  ctx.beginPath();ctx.moveTo(70,FLOOR-2);ctx.lineTo(1210,FLOOR-2);ctx.stroke()
   if(boss&&boss.bar>1){
     const gaps=boss.bar>2?[[430,530],[760,870]]:[[430,530]]
     for(const [a,b] of gaps){
-      ctx.fillStyle='#1a120ccc'
+      ctx.fillStyle='#120c18ee'
+      ctx.strokeStyle=ink
+      ctx.lineWidth=4
       ctx.beginPath()
       ctx.moveTo(a,FLOOR-8)
       ctx.lineTo(a+18,FLOOR+18)
@@ -732,118 +724,138 @@ function drawBridge(){
       ctx.lineTo(b,FLOOR-6)
       ctx.lineTo(b-10,FLOOR+36)
       ctx.lineTo(a+12,FLOOR+34)
-      ctx.closePath();ctx.fill()
+      ctx.closePath();ctx.fill();ctx.stroke()
     }
   }
 }
 function drawHud(){
   const p=level.player
-  move(25,22)
-  ribbon(45,4,298,84,'#18132b')
-  ribbon(61,39,267,22,'#4e3253')
-  if(p.hp)ribbon(61,39,267*p.hp/p.maxHp,22,p.hp<30?'#ff4265':'#63ffcb',null)
-  ribbon(62,67,242,12,'#4b3852')
-  if(skills?.field||p.energy)ribbon(62,67,242*(skills?.field?skills.field/6:p.energy/100),12,skills?.field?'#73eaff':'#ffe047',null)
-  uiText(level.character.name+' Lv.'+p.level,110,21,20,'#fff9e8',0,121,'left')
-  uiText(p.hp+' / '+p.maxHp,309,21,18,'#fff9e8',0,98,'right')
-  star(56,47,66,13,'#ffe047','#18132b',4)
-  oval(56,47,50,50,'#ff9a33','#18132b',5);ctx.clip()
+  rect(46,17,332,86,'#0c122bee',23,'#3b4160',3)
+  oval(65,60,47,47,fighter.color||'#ff9a33',ink,6)
+  ctx.save()
+  oval(65,60,40,40,ink)
+  ctx.clip()
   if(art.portrait&&fighter.crop){
     const [x,y,w]=fighter.crop
-    ctx.drawImage(art.portrait,x,y,w,w,5,-3,102,102)
+    ctx.drawImage(art.portrait,x,y,w,w,25,20,80,80)
   }
-  end()
-  if(skills?.field)uiText('力场  '+skills.field.toFixed(1)+'s',234,127,22,'#63ffcb',6)
+  ctx.restore()
+  label(level.character.name,124,38,23,cream,'left')
+  label('Lv.'+p.level,353,38,18,gold,'right')
+  rect(124,54,231,20,'#54283e',6)
+  if(p.hp)rect(124,54,231*p.hp/p.maxHp,20,p.hp<30?'#ff4265':mint,6)
+  label(p.hp+' / '+p.maxHp,239,64,15,cream,'center',3)
+  rect(124,81,231,10,'#3c3850',5)
+  if(skills?.field||p.energy)rect(124,81,231*(skills?.field?skills.field/6:p.energy/100),10,skills?.field?'#bc93ff':gold,5)
+  if(skills?.field){
+    rect(34,111,173,33,'#161836f0',10)
+    label('动漫力场  '+skills.field.toFixed(1)+' s',121,127,18,'#daaaff')
+  }
   if(boss){
-    move(470,19)
-    ribbon(0,0,674,92,'#18132b','#fff9e8')
-    ribbon(13,6,128,32,FORM_COLOR[boss.bar-1],null)
-    uiText('第'+boss.bar+'形态',77,22,18,'#18132b')
-    uiText(FORM_NAME[boss.bar-1],210,22,24,'#fff9e8')
-    uiText(boss.hp+' / '+boss.max,586,23,20,'#fff9e8')
-    rect(24,46,621,16,'#52334a')
-    rect(24,46,621*boss.hp/boss.max,16,FORM_COLOR[boss.bar-1])
-    uiText('锻炼值',58,76,16,'#ffd36a')
-    rect(108,68,360,14,'#4b3852')
-    if(train)rect(108,68,360*train/100,14,'#ff9a33')
-    if(marriage?.active)uiText('联姻中',560,76,16,'#ffd0dc')
-    end()
+    const x=411,y=17,w=500
+    rect(x,y,w,82,'#0b1028ef',19,FORM_COLOR[boss.bar-1],3)
+    label('第'+boss.bar+'形态',x+20,y+23,18,gold,'left')
+    label(FORM_NAME[boss.bar-1],x+w/2,y+23,23,cream)
+    label(boss.hp+' / '+boss.max,x+w-20,y+23,18,cream,'right')
+    rect(x+19,y+43,w-38,18,'#43223a',6)
+    if(boss.hp)rect(x+19,y+43,(w-38)*boss.hp/boss.max,18,FORM_COLOR[boss.bar-1],6)
+    label('锻炼值',x+20,y+72,14,'#ffd36a','left')
+    rect(x+78,y+66,250,10,'#3c3850',5)
+    if(train)rect(x+78,y+66,250*train/100,10,'#ff9a33',5)
+    if(marriage?.active)label('联姻中',x+w-20,y+72,14,'#ffd0dc','right')
   }
-  oval(1220,55,30,30,'#18132b','#fff9e8',3)
-  for(const x of [1209,1223])rect(x,44,7,22,'#fff9e8')
-  hit(1179,16,82,82,'pause')
-  if(bannerT>0)text(banner,640,128,28,'#fff9e8')
-  if(intro>0){
-    text('打碎或抢走蛋白粉，等他喊 yeah 秀腹肌再打',640,168,20,'#fff9e8')
+  oval(1230,51,29,29,'#0e142eee','#827894',2)
+  for(const x of [1221,1235])rect(x,40,6,22,cream,2)
+  hit(1194,16,72,72,'pause')
+  if(bannerT>0){
+    ctx.font='900 26px "WenQuanYi Micro Hei","PingFang SC","Microsoft YaHei",sans-serif'
+    const bw=max(220,ctx.measureText(banner).width+48)
+    rect(640-bw/2,112,bw,42,'#0c1025ee',18,'#52435d',2)
+    label(banner,640,133,26,cream)
   }
-  for(const p of labels)text(p.text,p.x,p.y,18,p.color)
+  for(const item of labels)text(item.text,item.x,item.y,18,item.color)
 }
-function skill(key,x,y,w,binding,name,col){
+function circleButton(key,x,cy,r,letter,name,color){
   const p=level.player
-  const pressed=heldKeys.has(key)
-  const cd=p.cd[key]||0
-  const off=cd>0||key==='field'&&(skills.field||p.energy<100)
-  hit(x-w/2,y-(touch?64:46),w,touch?128:92,key)
-  move(x,y+(pressed?4:0),0,1,touch?1.32:1)
-  ribbon(-w/2+3,-29,w-7,70,'#18132b')
-  ribbon(-w/2+3,-36,w-7,70,off?'#5b536c':col)
-  const desc=key==='field'?(p.energy===100?'力场就绪':'力场 '+p.energy+'%'):off&&cd?cd.toFixed(1):name
-  uiText(desc,0,touch?0:8,touch?23:21,off?'#fff9e8':'#18132b',0,w-26)
-  if(!touch){
-    ribbon(-26,-46,52,26,'#18132b')
-    uiText(binding,0,-33,16,'#fff9e8')
+  const on=heldKeys.has(key)
+  const y=cy+(on?5:0)
+  const wait=p.cd[key]||0
+  const disabled=wait>0||key==='field'&&(skills.field||p.energy<100)
+  const fill=disabled?'#33364d':color
+  if(!on)oval(x,y+5,r+2,r+2,ink,ink,4)
+  oval(x,y,r,r,fill,ink,4)
+  oval(x,y,r-6,r-6,on?'#fff7de':disabled?'#191f3a':'#ffffff20',disabled?'#565875':'#fff7e1ab',2)
+  const tone=disabled?'#9c9dbc':ink
+  if(key==='left'||key==='right'){
+    const d=key==='left'?-1:1
+    poly([x+17*d,y-9,x-9*d,y-27,x-9*d,y+9],tone)
+    if(letter)label(letter,x,y+23,18,tone)
+  }else{
+    const show=key==='field'&&skills.field?Math.ceil(skills.field)+'s':wait?wait.toFixed(1):name
+    label(show,x,y-(letter?10:0),show.length>=5?16:r>60?28:r<50?20:show.length===3?20:22,tone)
+    if(letter){
+      const keyWidth=letter.length>1?48:31
+      rect(x-keyWidth/2,y+8,keyWidth,24,disabled?'#323953':ink,6)
+      label(letter,x,y+20,16,disabled?'#b9bed5':cream)
+    }
+    if(key==='field'&&p.energy>0&&!skills.field)arc(x,y,r-4,p.energy/100,gold)
   }
-  end()
+  hit(x-r-10,y-r-10,(r+10)*2,(r+10)*2,key)
 }
 function controls(){
-  const g=ctx.createLinearGradient(0,575,0,720)
-  g.addColorStop(0,'#0b092000');g.addColorStop(1,'#100822ef')
-  rect(0,575,1280,145,g)
   const counter=kit.counter==='lasso'?'lasso':'tooth'
   const counterName=kit.counter==='lasso'?'捆绑':'回牙'
-  if(touch){
-    for(const [x,key,dir] of [[86,'left',-1],[222,'right',1]]){
-      move(x,626,0,dir,1)
-      oval(0,0,58,58,heldKeys.has(key)?'#63ffcb':'#171329db','#fff9e8',4)
-      chevron(0,0,'#fff9e8',1.45);end();hit(x-68,538,136,182,key)
-    }
-    skill('jump',1197,638,127,'','跳跃','#63ffcb')
-    skill('jab',1059,638,147,'','普攻','#ffe047')
-    skill('step',920,638,127,'',kit.step.name,'#79e9ff')
-    skill('kick',790,638,127,'',kit.kick.name,'#ffc06a')
-    skill('punch',660,638,127,'',kit.punch.name,'#ffe191')
-    skill('field',530,638,127,'','力场','#ff86b4')
-    if(kit.counter)skill(counter,400,638,127,'',counterName,'#63ffcb')
-  }else{
-    const opts=[['left','A','←','#fff9e8'],['right','D','→','#fff9e8'],['jump','空格','跳跃','#fff9e8'],['jab','J','普攻','#ffe047'],['punch','U',kit.punch.name,'#ffdd90'],['kick','I',kit.kick.name,'#ffbf69'],['step','O',kit.step.name,'#85edff']]
-    if(kit.counter)opts.push([counter,'F',counterName,'#63ffcb'])
-    opts.push(['field','K','力场','#ff89ad'])
-    const gap=kit.counter?124:140,start=kit.counter?144:160
-    opts.forEach(([key,binding,name,col],i)=>skill(key,start+i*gap,657,123,binding,name,col))
-  }
+  const pads=touch?[
+    ['left',70,641,50,'','左','#8caaff'],
+    ['right',178,641,50,'','右','#8caaff'],
+    [counter,300,643,40,'',counterName,cream],
+    ['field',396,642,46,'','力场','#c49bff'],
+    ['punch',500,641,46,'',kit.punch.name,'#83d9ff'],
+    ['kick',604,641,46,'',kit.kick.name,'#ffa061'],
+    ['step',708,641,46,'',kit.step.name,mint],
+    ['jab',900,628,62,'','普攻',gold],
+    ['jump',1168,641,50,'','跳跃','#7bddd9']
+  ]:[
+    ['left',78,641,53,'A','左','#8caaff'],
+    ['right',202,641,53,'D','右','#8caaff'],
+    ['jump',335,641,53,'空格','跳跃','#7bddd9'],
+    [counter,501,643,45,'F',counterName,cream],
+    ['field',651,642,53,'K','力场','#c49bff'],
+    ['punch',783,641,53,'U',kit.punch.name,'#83d9ff'],
+    ['kick',912,641,53,'I',kit.kick.name,'#ffa061'],
+    ['step',1040,641,53,'O',kit.step.name,mint],
+    ['jab',1190,628,69,'J','普攻',gold]
+  ]
+  for(const [key,x,cy,r,letter,name,color] of pads)circleButton(key,x,cy,r,letter,name,color)
+  const hint=intro>0?'打碎或抢走蛋白粉，等他喊 yeah 秀腹肌再打':touch?'左侧移动，点跳跃，按住普攻连击':'按 A / D 或点方向键开打　·　按住 J 连击　·　P 暂停查看招式'
+  ctx.font='900 19px "WenQuanYi Micro Hei","PingFang SC","Microsoft YaHei",sans-serif'
+  const width=ctx.measureText(hint).width+62
+  rect(640-width/2,536,width,38,'#0c1025ee',18,'#52435d',2)
+  label(hint,640,555,19,intro>0?gold:cream)
 }
 function modal(){
-  rect(0,0,W,H,'#150c2dae')
-  ribbon(293,115,694,474,'#fff9e8')
-  move(640,126,-.03)
-  ribbon(-242,-38,484,86,'#ffe047')
-  uiText(paused?'战斗暂停':mode==='won'?'彩虹桥突破！':'这次没守住桥',0,4,40,'#18132b')
-  end()
+  rect(0,0,W,H,'#060a20c9')
+  rect(295,114,690,486,'#161932',30,gold,4)
+  label(paused?'彩虹桥  ·  已暂停':mode==='won'?'彩虹桥突破！':'这次没守住桥',640,169,35,gold)
   if(paused){
     ;[
-      touch?'左侧移动，点跳跃，按住普攻连击':'A / D 移动　空格跳跃　按住 J 连击',
-      'U '+kit.punch.name+'　I '+kit.kick.name+'　O '+kit.step.name+'　K 动漫力场',
-      '等 yeah 腹肌弱点再打，乱打会涨锻炼值',
-      '打碎或抢走蛋白粉，红桥先处理联姻小兵'
-    ].forEach((s,i)=>uiText(s,640,223+i*43,23,'#18132b',0,621))
-  }else uiText('击败 '+level.kills+' 个敌人',640,320,24,'#18132b')
-  function choice(x,key,title,color){
-    ribbon(x-120,493,240,65,color)
-    uiText(title,x,526,26,'#18132b')
-    hit(x-120,491,240,70,key)
-  }
-  choice(496,'reset','从头开始','#ddd5f0')
-  choice(775,'accept',paused?'继续战斗':'返回','#63ffcb')
+      ['A / D',touch?'左侧移动，点跳跃，按住普攻连击':'左右移动，空格或 W 跳跃'],
+      ['J / O','按住连续攻击，顺身可穿过敌人'],
+      ['U / I',kit.punch.name+' 与 '+kit.kick.name],
+      ['K','能量满时开启动漫力场'],
+      ['弱点','等 yeah 腹肌弱点再打，乱打会涨锻炼值'],
+      ['蛋白粉','打碎或抢走蛋白粉，红桥先处理联姻小兵']
+    ].forEach(([key,desc],i)=>{
+      label(key,355,232+i*39,20,mint,'left')
+      label(desc,465,232+i*39,20,cream,'left')
+    })
+  }else label('击败 '+level.kills+' 个敌人',640,320,24,cream)
+  rect(360,482,260,64,'#343958',16)
+  rect(660,482,260,64,gold,16)
+  label('从头开始',490,514,23,cream)
+  label(paused?'继续战斗':'返回',790,514,23,ink)
+  hit(360,482,260,64,'reset')
+  hit(660,482,260,64,'accept')
 }
 function frame(){
   ctx.setTransform(canvas.width/1280,0,0,canvas.height/720,0,0)
@@ -852,6 +864,11 @@ function frame(){
   ctx.save()
   if(shake)ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake)
   drawBridge()
+  for(const can of cans)shadow(can.x,can.z,22)
+  for(const e of foes)shadow(e.x,e.z,e.kind==='bride'?46:40)
+  if(boss)shadow(boss.x,boss.z,boss.bar===3?92:78)
+  if(bride&&bride.hp>0)shadow(bride.x,bride.z,46)
+  shadow(me.x,me.z,42)
   for(const can of cans)drawCan(can)
   for(const e of foes)drawMinion(e)
   if(boss)drawBoss()
@@ -859,13 +876,17 @@ function frame(){
   drawHero()
   drawBubbles()
   for(const s of shots){
-    ctx.fillStyle='#444'
-    ctx.fillRect(s.x-16,FLOOR-s.z-10,32,16)
+    if(art['protein-can'])drawSprite(art['protein-can'],s.x,FLOOR-s.z+8,42,sign(s.vx)||1)
+    else{
+      ctx.fillStyle='#444'
+      ctx.fillRect(s.x-16,FLOOR-s.z-10,32,16)
+    }
   }
   for(const w of waves){
-    ctx.strokeStyle=FORM_COLOR[boss.bar-1]
-    ctx.lineWidth=6
-    ctx.beginPath();ctx.arc(w.x,FLOOR-8,28,PI,0);ctx.stroke()
+    ctx.fillStyle=FORM_COLOR[boss.bar-1]
+    ctx.strokeStyle=ink
+    ctx.lineWidth=4
+    ctx.beginPath();ctx.arc(w.x,FLOOR-8,28,PI,0);ctx.closePath();ctx.fill();ctx.stroke()
   }
   for(const p of fx){
     ctx.globalAlpha=max(0,p.life*2)
